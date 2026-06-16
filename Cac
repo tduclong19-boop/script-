@@ -1,1 +1,504 @@
+--[[
+    NOCLIP & FLY SCRIPT
+    ✓ Noclip mode
+    ✓ Fly mode
+    ✓ Mobile UI
+    ✓ Smooth controls
+]]--
 
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoidRootPart = character:WaitForChild("HumanoidRootPart")
+local humanoid = character:WaitForChild("Humanoid")
+
+-- Config
+local CONFIG = {
+    NOCLIP_ENABLED = false,
+    FLY_ENABLED = false,
+    FLY_SPEED = 50,
+    NOCLIP_SPEED = 50,
+}
+
+-- Flight variables
+local flying = false
+local flySpeed = 50
+local flyDirection = Vector3.new(0, 0, 0)
+local bodyVelocity = nil
+
+-- ============================================
+-- CREATE UI
+-- ============================================
+
+local function createUI()
+    local screenGui = Instance.new("ScreenGui")
+    screenGui.Name = "NoclipFlyUI"
+    screenGui.ResetOnSpawn = false
+    screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    screenGui.Parent = player:WaitForChild("PlayerGui")
+    
+    -- Main Panel
+    local mainPanel = Instance.new("Frame")
+    mainPanel.Name = "MainPanel"
+    mainPanel.Size = UDim2.new(0, 300, 0, 400)
+    mainPanel.Position = UDim2.new(0, 15, 0.5, -200)
+    mainPanel.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
+    mainPanel.BorderSizePixel = 0
+    mainPanel.Active = true
+    mainPanel.Draggable = true
+    mainPanel.Parent = screenGui
+    
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(0, 200, 255)
+    stroke.Thickness = 2
+    stroke.Parent = mainPanel
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 12)
+    corner.Parent = mainPanel
+    
+    -- ============================================
+    -- HEADER
+    -- ============================================
+    local header = Instance.new("Frame")
+    header.Name = "Header"
+    header.Size = UDim2.new(1, 0, 0, 45)
+    header.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+    header.BorderSizePixel = 0
+    header.Parent = mainPanel
+    
+    local headerCorner = Instance.new("UICorner")
+    headerCorner.CornerRadius = UDim.new(0, 12)
+    headerCorner.Parent = header
+    
+    local title = Instance.new("TextLabel")
+    title.Name = "Title"
+    title.Size = UDim2.new(1, -40, 1, 0)
+    title.BackgroundTransparency = 1
+    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.TextSize = 16
+    title.Font = Enum.Font.GothamBold
+    title.Text = "🚀 NOCLIP & FLY"
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = header
+    
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Size = UDim2.new(0, 35, 0, 35)
+    closeBtn.Position = UDim2.new(1, -37, 0, 5)
+    closeBtn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+    closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+    closeBtn.TextSize = 16
+    closeBtn.Font = Enum.Font.GothamBold
+    closeBtn.Text = "✕"
+    closeBtn.BorderSizePixel = 0
+    closeBtn.Parent = header
+    
+    local closeBtnCorner = Instance.new("UICorner")
+    closeBtnCorner.CornerRadius = UDim.new(0, 6)
+    closeBtnCorner.Parent = closeBtn
+    
+    closeBtn.MouseButton1Click:Connect(function()
+        mainPanel:Destroy()
+    end)
+    
+    -- ============================================
+    -- SCROLL FRAME
+    -- ============================================
+    local scrollFrame = Instance.new("ScrollingFrame")
+    scrollFrame.Name = "ScrollFrame"
+    scrollFrame.Size = UDim2.new(1, -10, 1, -55)
+    scrollFrame.Position = UDim2.new(0, 5, 0, 50)
+    scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+    scrollFrame.BackgroundTransparency = 1
+    scrollFrame.ScrollBarThickness = 5
+    scrollFrame.Parent = mainPanel
+    
+    local listLayout = Instance.new("UIListLayout")
+    listLayout.FillDirection = Enum.FillDirection.Vertical
+    listLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+    listLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+    listLayout.Padding = UDim.new(0, 10)
+    listLayout.Parent = scrollFrame
+    
+    listLayout.Changed:Connect(function()
+        scrollFrame.CanvasSize = UDim2.new(0, 0, 0, listLayout.AbsoluteContentSize.Y + 20)
+    end)
+    
+    -- ============================================
+    -- BUTTON CREATOR
+    -- ============================================
+    local function createButton(name, text, color, onClick)
+        local btn = Instance.new("TextButton")
+        btn.Name = name
+        btn.Size = UDim2.new(1, -10, 0, 50)
+        btn.BackgroundColor3 = color
+        btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        btn.TextSize = 13
+        btn.Font = Enum.Font.GothamBold
+        btn.Text = text
+        btn.BorderSizePixel = 0
+        btn.Parent = scrollFrame
+        
+        local btnCorner = Instance.new("UICorner")
+        btnCorner.CornerRadius = UDim.new(0, 8)
+        btnCorner.Parent = btn
+        
+        btn.MouseEnter:Connect(function()
+            btn.BackgroundColor3 = Color3.fromRGB(
+                math.min(color.R * 255 + 30, 255),
+                math.min(color.G * 255 + 30, 255),
+                math.min(color.B * 255 + 30, 255)
+            ) / 255
+        end)
+        
+        btn.MouseLeave:Connect(function()
+            btn.BackgroundColor3 = color
+        end)
+        
+        btn.MouseButton1Click:Connect(onClick)
+        btn.TouchTap:Connect(onClick)
+        
+        return btn
+    end
+    
+    -- ============================================
+    -- NOCLIP BUTTON
+    -- ============================================
+    local noclipBtn = createButton(
+        "NoclipBtn",
+        "👻 NOCLIP: OFF",
+        Color3.fromRGB(220, 50, 50),
+        function()
+            CONFIG.NOCLIP_ENABLED = not CONFIG.NOCLIP_ENABLED
+            if CONFIG.NOCLIP_ENABLED then
+                noclipBtn.Text = "👻 NOCLIP: ON ✓"
+                noclipBtn.BackgroundColor3 = Color3.fromRGB(50, 220, 50)
+            else
+                noclipBtn.Text = "👻 NOCLIP: OFF"
+                noclipBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+            end
+        end
+    )
+    
+    -- ============================================
+    -- FLY BUTTON
+    -- ============================================
+    local flyBtn = createButton(
+        "FlyBtn",
+        "✈️ FLY: OFF",
+        Color3.fromRGB(220, 50, 50),
+        function()
+            CONFIG.FLY_ENABLED = not CONFIG.FLY_ENABLED
+            if CONFIG.FLY_ENABLED then
+                flyBtn.Text = "✈️ FLY: ON ✓"
+                flyBtn.BackgroundColor3 = Color3.fromRGB(50, 220, 50)
+                startFly()
+            else
+                flyBtn.Text = "✈️ FLY: OFF"
+                flyBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+                stopFly()
+            end
+        end
+    )
+    
+    -- ============================================
+    -- SPEED SLIDER
+    -- ============================================
+    local speedFrame = Instance.new("Frame")
+    speedFrame.Name = "SpeedFrame"
+    speedFrame.Size = UDim2.new(1, -10, 0, 60)
+    speedFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 50)
+    speedFrame.BorderSizePixel = 0
+    speedFrame.Parent = scrollFrame
+    
+    local speedCorner = Instance.new("UICorner")
+    speedCorner.CornerRadius = UDim.new(0, 8)
+    speedCorner.Parent = speedFrame
+    
+    local speedLabel = Instance.new("TextLabel")
+    speedLabel.Name = "SpeedLabel"
+    speedLabel.Size = UDim2.new(1, -10, 0, 20)
+    speedLabel.Position = UDim2.new(0, 5, 0, 5)
+    speedLabel.BackgroundTransparency = 1
+    speedLabel.TextColor3 = Color3.fromRGB(0, 255, 150)
+    speedLabel.TextSize = 12
+    speedLabel.Font = Enum.Font.GothamBold
+    speedLabel.Text = "⚡ Speed: 50"
+    speedLabel.TextXAlignment = Enum.TextXAlignment.Left
+    speedLabel.Parent = speedFrame
+    
+    local speedSlider = Instance.new("Frame")
+    speedSlider.Name = "SpeedSlider"
+    speedSlider.Size = UDim2.new(1, -10, 0, 20)
+    speedSlider.Position = UDim2.new(0, 5, 0, 30)
+    speedSlider.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
+    speedSlider.BorderSizePixel = 0
+    speedSlider.Parent = speedFrame
+    
+    local sliderCorner = Instance.new("UICorner")
+    sliderCorner.CornerRadius = UDim.new(0, 4)
+    sliderCorner.Parent = speedSlider
+    
+    local sliderFill = Instance.new("Frame")
+    sliderFill.Name = "SliderFill"
+    sliderFill.Size = UDim2.new(0.5, 0, 1, 0)
+    sliderFill.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+    sliderFill.BorderSizePixel = 0
+    sliderFill.Parent = speedSlider
+    
+    local fillCorner = Instance.new("UICorner")
+    fillCorner.CornerRadius = UDim.new(0, 4)
+    fillCorner.Parent = sliderFill
+    
+    -- Slider interaction
+    local sliderDragging = false
+    
+    speedSlider.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            sliderDragging = true
+        end
+    end)
+    
+    speedSlider.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            sliderDragging = false
+        end
+    end)
+    
+    UserInputService.InputChanged:Connect(function(input)
+        if sliderDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local mousePos = input.Position.X
+            local sliderPos = speedSlider.AbsolutePosition.X
+            local sliderSize = speedSlider.AbsoluteSize.X
+            local percentage = math.clamp((mousePos - sliderPos) / sliderSize, 0, 1)
+            local speed = math.floor(percentage * 200) + 1
+            
+            CONFIG.FLY_SPEED = speed
+            CONFIG.NOCLIP_SPEED = speed
+            flySpeed = speed
+            
+            sliderFill.Size = UDim2.new(percentage, 0, 1, 0)
+            speedLabel.Text = "⚡ Speed: " .. speed
+        end
+    end)
+    
+    -- ============================================
+    -- INFO LABEL
+    -- ============================================
+    local infoFrame = Instance.new("Frame")
+    infoFrame.Name = "InfoFrame"
+    infoFrame.Size = UDim2.new(1, -10, 0, 80)
+    infoFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 50)
+    infoFrame.BorderSizePixel = 0
+    infoFrame.Parent = scrollFrame
+    
+    local infoCorner = Instance.new("UICorner")
+    infoCorner.CornerRadius = UDim.new(0, 8)
+    infoCorner.Parent = infoFrame
+    
+    local infoLabel = Instance.new("TextLabel")
+    infoLabel.Name = "InfoLabel"
+    infoLabel.Size = UDim2.new(1, -10, 1, 0)
+    infoLabel.Position = UDim2.new(0, 5, 0, 0)
+    infoLabel.BackgroundTransparency = 1
+    infoLabel.TextColor3 = Color3.fromRGB(150, 200, 255)
+    infoLabel.TextSize = 11
+    infoLabel.Font = Enum.Font.Gotham
+    infoLabel.Text = "NOCLIP: W/A/S/D + Space\nFLY: W/A/S/D + Space\nQ/E = Up/Down (Fly)"
+    infoLabel.TextXAlignment = Enum.TextXAlignment.Left
+    infoLabel.TextYAlignment = Enum.TextYAlignment.Top
+    infoLabel.Parent = infoFrame
+    
+    -- ============================================
+    -- MINI STATUS
+    -- ============================================
+    local miniStatus = Instance.new("Frame")
+    miniStatus.Name = "MiniStatus"
+    miniStatus.Size = UDim2.new(0, 120, 0, 50)
+    miniStatus.Position = UDim2.new(1, -130, 0, 10)
+    miniStatus.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+    miniStatus.BorderSizePixel = 0
+    miniStatus.Parent = screenGui
+    
+    local miniCorner = Instance.new("UICorner")
+    miniCorner.CornerRadius = UDim.new(0, 8)
+    miniCorner.Parent = miniStatus
+    
+    local miniLabel = Instance.new("TextLabel")
+    miniLabel.Name = "MiniLabel"
+    miniLabel.Size = UDim2.new(1, 0, 1, 0)
+    miniLabel.BackgroundTransparency = 1
+    miniLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    miniLabel.TextSize = 11
+    miniLabel.Font = Enum.Font.GothamBold
+    miniLabel.Text = "⏸️ OFF"
+    miniLabel.Parent = miniStatus
+    
+    RunService.Heartbeat:Connect(function()
+        if CONFIG.NOCLIP_ENABLED or CONFIG.FLY_ENABLED then
+            miniStatus.BackgroundColor3 = Color3.fromRGB(50, 220, 50)
+            if CONFIG.NOCLIP_ENABLED then
+                miniLabel.Text = "👻 NOCLIP"
+            elseif CONFIG.FLY_ENABLED then
+                miniLabel.Text = "✈️ FLY"
+            end
+        else
+            miniStatus.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+            miniLabel.Text = "⏸️ OFF"
+        end
+    end)
+    
+    return screenGui, mainPanel
+end
+
+-- ============================================
+-- NOCLIP LOGIC
+-- ============================================
+
+local function noclipLoop()
+    local originalCollisionGroup = nil
+    
+    while CONFIG.NOCLIP_ENABLED do
+        if character and humanoidRootPart then
+            if not originalCollisionGroup then
+                local PhysicsService = game:GetService("PhysicsService")
+                pcall(function()
+                    PhysicsService:CollisionGroupSetCollidable("NoCollide", "Default", false)
+                    for _, part in pairs(character:GetDescendants()) do
+                        if part:IsA("BasePart") then
+                            PhysicsService:CollisionGroupSetCollidable("NoCollide", "NoCollide", false)
+                            pcall(function()
+                                PhysicsService:CollisionGroupRemoveMember("NoCollide", part)
+                            end)
+                            pcall(function()
+                                PhysicsService:CollisionGroupAddMember("NoCollide", part)
+                            end)
+                        end
+                    end
+                end)
+            end
+            
+            -- Movement
+            local moveDirection = Vector3.new(0, 0, 0)
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                moveDirection = moveDirection + (character:FindFirstChild("HumanoidRootPart").CFrame.LookVector)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+                moveDirection = moveDirection - (character:FindFirstChild("HumanoidRootPart").CFrame.LookVector)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+                moveDirection = moveDirection - (character:FindFirstChild("HumanoidRootPart").CFrame.RightVector)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+                moveDirection = moveDirection + (character:FindFirstChild("HumanoidRootPart").CFrame.RightVector)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                moveDirection = moveDirection + Vector3.new(0, 1, 0)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+                moveDirection = moveDirection - Vector3.new(0, 1, 0)
+            end
+            
+            if moveDirection.Magnitude > 0 then
+                moveDirection = moveDirection.Unit
+                humanoidRootPart.CFrame = humanoidRootPart.CFrame + (moveDirection * CONFIG.NOCLIP_SPEED * 0.016)
+            end
+        end
+        wait(0.016)
+    end
+end
+
+-- ============================================
+-- FLY LOGIC
+-- ============================================
+
+local function startFly()
+    flying = true
+    if not bodyVelocity then
+        bodyVelocity = Instance.new("BodyVelocity")
+        bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+        bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        bodyVelocity.Parent = humanoidRootPart
+    end
+end
+
+local function stopFly()
+    flying = false
+    if bodyVelocity then
+        bodyVelocity:Destroy()
+        bodyVelocity = nil
+    end
+end
+
+local function flyLoop()
+    while CONFIG.FLY_ENABLED and flying do
+        if humanoidRootPart and bodyVelocity then
+            local moveDirection = Vector3.new(0, 0, 0)
+            
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                moveDirection = moveDirection + humanoidRootPart.CFrame.LookVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+                moveDirection = moveDirection - humanoidRootPart.CFrame.LookVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+                moveDirection = moveDirection - humanoidRootPart.CFrame.RightVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+                moveDirection = moveDirection + humanoidRootPart.CFrame.RightVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                moveDirection = moveDirection + Vector3.new(0, 1, 0)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then
+                moveDirection = moveDirection - Vector3.new(0, 1, 0)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Q) then
+                moveDirection = moveDirection + Vector3.new(0, 1, 0)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.E) then
+                moveDirection = moveDirection - Vector3.new(0, 1, 0)
+            end
+            
+            if moveDirection.Magnitude > 0 then
+                moveDirection = moveDirection.Unit
+            end
+            
+            bodyVelocity.Velocity = moveDirection * flySpeed
+        end
+        wait(0.016)
+    end
+end
+
+-- ============================================
+-- INITIALIZE
+-- ============================================
+
+createUI()
+
+spawn(function()
+    while true do
+        if CONFIG.NOCLIP_ENABLED then
+            noclipLoop()
+        end
+        wait(0.016)
+    end
+end)
+
+spawn(function()
+    while true do
+        if CONFIG.FLY_ENABLED then
+            flyLoop()
+        end
+        wait(0.016)
+    end
+end)
+
+print("✅ Noclip & Fly Script Loaded!")
+print("👻 Click NOCLIP to enable")
+print("✈️ Click FLY to enable")
+print("🎮 W/A/S/D = Move | Space = Up | Ctrl = Down")
+print("Q/E = Up/Down (Fly only)")
